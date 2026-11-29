@@ -50,8 +50,8 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: aosp_atd
-          profile: pixel_6
+          target: default
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: true
           script: |
             adb logcat -c
