@@ -82,6 +82,8 @@ class MainActivity : AppCompatActivity() {
         map.overlays.add(liveLine)
 
         myLocation = MyLocationNewOverlay(GpsMyLocationProvider(this), map)
+        myLocation.setDirectionArrow(LocationIcons.dot(this), LocationIcons.heading(this))
+        LocationIcons.centre(this).let { myLocation.setPersonHotspot(it, it) }
         map.overlays.add(myLocation)
         myLocation.runOnFirstFix {
             runOnUiThread {
