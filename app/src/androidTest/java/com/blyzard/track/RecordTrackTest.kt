@@ -100,6 +100,8 @@ class RecordTrackTest {
         Settings.setIntervalSec(ctx, 1)
         TrackDb.get(ctx).deleteAll()
         shell("mkdir -p $SCREENS")
+        // A freshly booted emulator sometimes shows a system dialog over the app.
+        shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
     }
 
     @After
@@ -114,6 +116,16 @@ class RecordTrackTest {
 
     @Test
     fun recordsSavesAndShowsATrack() {
+        try {
+            journey()
+        } catch (e: Throwable) {
+            // Keep a picture of the screen as it was when the test failed.
+            shell("screencap -p $SCREENS/failure.png")
+            throw e
+        }
+    }
+
+    private fun journey() {
         val db = TrackDb.get(ctx)
         val fixes = 5
         var trackId = -1L

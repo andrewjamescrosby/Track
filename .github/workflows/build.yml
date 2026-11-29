@@ -50,11 +50,13 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
-          target: google_apis
+          target: aosp_atd
           profile: pixel_6
           disable-animations: true
           script: |
             adb logcat -c
+            adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
+            adb shell input keyevent KEYCODE_HOME
             ./gradlew connectedDebugAndroidTest || (adb logcat -d > logcat.txt; mkdir -p screens; adb pull /sdcard/Download/track-screens screens; exit 1)
             mkdir -p screens && adb pull /sdcard/Download/track-screens screens
       - uses: actions/upload-artifact@v4
