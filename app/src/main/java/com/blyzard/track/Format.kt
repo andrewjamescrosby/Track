@@ -1,0 +1,32 @@
+package com.blyzard.track
+
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+object Format {
+    fun duration(ms: Long): String {
+        val s = (ms / 1000).coerceAtLeast(0)
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
+    }
+
+    fun distance(metres: Double): String =
+        if (metres < 1000) String.format(Locale.ROOT, "%.0f m", metres)
+        else String.format(Locale.ROOT, "%.2f km", metres / 1000)
+
+    fun points(n: Int): String = if (n == 1) "1 point" else "$n points"
+
+    fun interval(seconds: Int): String = when {
+        seconds == 1 -> "1 second"
+        seconds < 60 -> "$seconds seconds"
+        seconds == 60 -> "1 minute"
+        seconds % 60 == 0 -> "${seconds / 60} minutes"
+        else -> "$seconds seconds"
+    }
+
+    fun dateTime(ms: Long): String =
+        SimpleDateFormat("d MMM yyyy HH:mm", Locale.getDefault()).format(Date(ms))
+
+    fun summary(points: Int, distanceM: Double, durationMs: Long): String =
+        "${duration(durationMs)} · ${distance(distanceM)} · ${points(points)}"
+}

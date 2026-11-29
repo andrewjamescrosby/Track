@@ -1,0 +1,187 @@
+package com.blyzard.track
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.location.Location
+import android.location.LocationManager
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.os.SystemClock
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.Espresso.onView
+import androidx.test.espresso.action.ViewActions.click
+import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
+import androidx.test.espresso.action.ViewActions.replaceText
+import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import androidx.test.espresso.matcher.ViewMatchers.withText
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.rule.GrantPermissionRule
+import org.hamcrest.CoreMatchers.containsString
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+/**
+ * The whole journey on a real Android system: Start, positions arrive, Stop, name it, Save,
+ * then open the saved track. Positions are fed in through Android's mock GPS, so the app's
+ * own recording service does the work exactly as it would on a walk.
+ */
+@RunWith(AndroidJUnit4::class)
+class RecordTrackTest {
+
+    @get:Rule
+    val permissions: GrantPermissionRule = GrantPermissionRule.grant(
+        *buildList {
+            add(Manifest.permission.ACCESS_FINE_LOCATION)
+            add(Manifest.permission.ACCESS_COARSE_LOCATION)
+            if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+        }.toTypedArray()
+    )
+
+    private val instrumentation = InstrumentationRegistry.getInstrumentation()
+    private val ctx: Context = instrumentation.targetContext
+    private val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+    private val gps = LocationManager.GPS_PROVIDER
+
+    private fun shell(cmd: String) {
+        val fd = instrumentation.uiAutomation.executeShellCommand(cmd)
+        ParcelFileDescriptor.AutoCloseInputStream(fd).use { it.readBytes() }
+    }
+
+    private fun waitFor(what: String, timeoutMs: Long = 15_000, condition: () -> Boolean) {
+        val end = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < end) {
+            if (condition()) return
+            Thread.sleep(100)
+        }
+        throw AssertionError("Timed out waiting for: $what")
+    }
+
+    private fun onMain(block: () -> Unit) = instrumentation.runOnMainSync(block)
+
+    private fun recState(): RecState? {
+        var s: RecState? = null
+        onMain { s = Recorder.state.value }
+        return s
+    }
+
+    private fun pushFix(lat: Double, lon: Double) {
+        val loc = Location(gps).apply {
+            latitude = lat
+            longitude = lon
+            altitude = 80.0
+            accuracy = 3f
+            time = System.currentTimeMillis()
+            elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        }
+        lm.setTestProviderLocation(gps, loc)
+    }
+
+    @Before
+    fun setUp() {
+        shell("appops set ${ctx.packageName} android:mock_location allow")
+        try {
+            lm.removeTestProvider(gps)
+        } catch (e: Exception) {
+            // Not there yet.
+        }
+        @Suppress("DEPRECATION")
+        lm.addTestProvider(gps, false, false, false, false, true, true, true, 1, 1)
+        lm.setTestProviderEnabled(gps, true)
+        Settings.setIntervalSec(ctx, 1)
+        TrackDb.get(ctx).deleteAll()
+        shell("mkdir -p $SCREENS")
+    }
+
+    @After
+    fun tearDown() {
+        ctx.startService(Intent(ctx, TrackingService::class.java).setAction(TrackingService.ACTION_STOP))
+        try {
+            lm.removeTestProvider(gps)
+        } catch (e: Exception) {
+            // Already gone.
+        }
+    }
+
+    @Test
+    fun recordsSavesAndShowsATrack() {
+        val db = TrackDb.get(ctx)
+        val fixes = 5
+        var trackId = -1L
+
+        ActivityScenario.launch(MainActivity::class.java).use {
+            onView(withId(R.id.startStop)).check(matches(withText(R.string.start)))
+            onView(withId(R.id.startStop)).perform(click())
+            waitFor("recording to start") { recState() != null }
+            trackId = recState()!!.trackId
+            onView(withId(R.id.startStop)).check(matches(withText(R.string.stop)))
+
+            // Five fixes, each 0.001 degrees of latitude (about 111 m) north of the last.
+            for (i in 0 until fixes) {
+                pushFix(52.8760 + i * 0.001, -2.6540)
+                waitFor("fix ${i + 1} to be recorded") { recState()?.pointCount == i + 1 }
+                Thread.sleep(1100)
+            }
+            onView(withId(R.id.stats)).check(matches(withText(containsString("5 points"))))
+            shell("screencap -p $SCREENS/1-recording.png")
+
+            // A fix that arrives sooner than the interval must not be recorded.
+            pushFix(52.8900, -2.6540)
+            waitFor("fix 6 to be recorded") { recState()?.pointCount == fixes + 1 }
+            pushFix(52.8950, -2.6540)
+            Thread.sleep(500)
+            assertEquals("a fix inside the interval was recorded", fixes + 1, recState()?.pointCount)
+
+            onView(withId(R.id.startStop)).perform(click())
+            waitFor("recording to stop") { recState() == null }
+            assertNotNull("the stopped track should be waiting to be saved", db.unsavedTrack())
+            assertEquals(0, db.savedTracks().size)
+
+            waitFor("the save dialog") {
+                try {
+                    onView(withId(R.id.trackName)).perform(replaceText("Test walk"), closeSoftKeyboard())
+                    true
+                } catch (e: Throwable) {
+                    false
+                }
+            }
+            onView(withText(R.string.save)).perform(click())
+            waitFor("the track to be saved") { db.savedTracks().size == 1 }
+        }
+
+        val saved = db.savedTracks().single()
+        assertEquals(trackId, saved.id)
+        assertEquals("Test walk", saved.name)
+        assertEquals(fixes + 1, saved.pointCount)
+        assertNull(db.unsavedTrack())
+        // Four legs of 0.001 degrees, then one of 0.010 degrees: 0.014 degrees of latitude.
+        assertEquals(0.014 * 111_195, saved.distanceM, 5.0)
+        val points = db.points(saved.id)
+        assertEquals(52.8760, points.first().lat, 1e-6)
+        assertEquals(52.8900, points.last().lat, 1e-6)
+        assertTrue(points.zipWithNext().all { (a, b) -> b.time > a.time })
+
+        ActivityScenario.launch(TracksActivity::class.java).use {
+            onView(withText("Test walk")).check(matches(withText("Test walk")))
+            shell("screencap -p $SCREENS/2-saved-tracks.png")
+            onView(withText("Test walk")).perform(click())
+            onView(withId(R.id.stats)).check(matches(withText(containsString("6 points"))))
+            onView(withId(R.id.stats)).check(matches(withText(containsString("1.56 km"))))
+            Thread.sleep(4000) // let map tiles arrive for the screenshot
+            shell("screencap -p $SCREENS/3-track-on-map.png")
+        }
+    }
+
+    companion object {
+        const val SCREENS = "/sdcard/Download/track-screens"
+    }
+}
