@@ -97,7 +97,9 @@ class TimelineScreenTest {
             onView(withText("Stop 1")).check(matches(isDisplayed()))
             val texts = timelineTexts(scenario)
             assertEquals(texts.toString(), 2, texts.count { it.startsWith("Walk · ") })
-            assertTrue(texts.toString(), texts.any { Regex("""\d\d:\d\d–\d\d:\d\d · [56] min""").matches(it) })
+            // Six minutes standing still. The stop can run one fix (30 s) longer, because the first fix
+            // walking away is still close enough to count, and rounds to the nearest minute.
+            assertTrue(texts.toString(), texts.any { Regex("""\d\d:\d\d–\d\d:\d\d · [67] min""").matches(it) })
         }
     }
 
