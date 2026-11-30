@@ -73,6 +73,8 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
         db = TrackDb.get(this)
+        // The version on screen, so you can tell which build is installed.
+        supportActionBar?.subtitle = "Version " + packageManager.getPackageInfo(packageName, 0).versionName
 
         map = findViewById(R.id.map)
         startStop = findViewById(R.id.startStop)

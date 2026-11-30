@@ -19,7 +19,7 @@ A stop is somewhere you stayed within 75 m for five minutes or more. When GPS go
 
 ## Installing
 
-Every push builds an APK on GitHub: open the repository's **Actions** tab, pick the latest **Build** run, and download **track-apk**. Unzip it and open `app-debug.apk` on the phone (Android 8 or later). Android will ask you to allow installing from that source.
+Every push builds an APK on GitHub: open the repository's **Actions** tab, pick the latest **Build** run, and download **track-N**, where N is the build number. Unzip it and open `track-N.apk` on the phone (Android 8 or later). Android will ask you to allow installing from that source. The main screen shows the version installed: build N is version 0.1.N.
 
 All builds are signed with the same key (`debug.keystore`, kept in this repository), so a newer build installs over an older one and keeps your tracks.
 
