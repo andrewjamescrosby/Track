@@ -6,9 +6,15 @@ An Android app that records where you go and shows it on an OpenStreetMap map.
 - **Save** the track with a name when you stop, or discard it.
 - **Choose how often** a position is recorded: from every second to every five minutes.
 - **Saved tracks** are listed newest first. Tap one to see it drawn on the map with its distance, duration and number of points.
+- Each saved track shows a **timeline**: where you stopped, for how long, and the journeys in between (walk, cycle or drive, judged by speed). Tap a row to see it on the map.
+- **Names for stops**, if you allow it: the app asks OpenStreetMap what is at each stop, such as a shop, café, gallery or an address, and shows the likeliest with the next two as alternatives.
 - Rename, delete, or **export as GPX** from the track's menu.
 
-Tracks are stored on the phone only. The app needs the internet only to download map tiles.
+Tracks are stored on the phone only. The app uses the internet to download map tiles and, if you agree, to look up stops. That sends each stop's position, and nothing else, to OpenStreetMap's Overpass and Nominatim services. Answers are kept on the phone, so a place is asked about once. The first time a track has stops, the app asks; you can change it later from the track's menu.
+
+### How stops are found
+
+A stop is somewhere you stayed within 75 m for five minutes or more. When GPS goes quiet for a while, usually because you went indoors, the app assumes you stayed until just long enough before the next fix to have walked to it. Fixes reported as worse than 100 m are ignored when finding stops. This works best with a recording interval of a minute or less. The rules are in `Timeline.kt` and the tests that hold them in `TimelineTest.kt`.
 
 ## Installing
 
@@ -19,7 +25,7 @@ All builds are signed with the same key (`debug.keystore`, kept in this reposito
 ## Building and testing
 
 ```
-./gradlew testDebugUnitTest          # distance and GPX tests, no device needed
+./gradlew testDebugUnitTest          # distance, GPX, stops and place tests; no device needed
 ./gradlew assembleDebug              # app/build/outputs/apk/debug/app-debug.apk
 ./gradlew connectedDebugAndroidTest  # records a track end to end; needs an emulator or phone
 ```
