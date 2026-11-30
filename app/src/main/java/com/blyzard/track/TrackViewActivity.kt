@@ -55,8 +55,9 @@ class TrackViewActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.stats).text =
             Format.dateTime(track.startedAt) + "\n" +
-            Format.summary(points.size, track.distanceM, (track.endedAt ?: track.startedAt) - track.startedAt) +
-            "\nRecorded every " + Format.interval(track.intervalSec)
+            Format.summary(points.size, track.distanceM, track.activeMs()) +
+            "\nRecorded every " + Format.interval(track.intervalSec) +
+            (if (track.pausedMs >= 60_000) " · paused for " + Format.minutes(track.pausedMs) else "")
 
         map = findViewById(R.id.map)
         timeline = findViewById(R.id.timeline)
@@ -74,9 +75,12 @@ class TrackViewActivity : AppCompatActivity() {
         val geo = points.map { GeoPoint(it.lat, it.lon) }
         if (geo.isEmpty()) return
 
-        val line = MapSetup.trackLine(this, map)
-        line.setPoints(geo)
-        map.overlays.add(line)
+        // One line per stretch between pauses.
+        for (stretch in points.indices.groupBy { points[it].segment }.values) {
+            val line = MapSetup.trackLine(this, map)
+            line.setPoints(stretch.map { geo[it] })
+            map.overlays.add(line)
+        }
         map.overlays.add(PointDots(this).also { it.points = geo })
 
         map.overlays.add(marker(geo.first(), getString(R.string.start_marker)))

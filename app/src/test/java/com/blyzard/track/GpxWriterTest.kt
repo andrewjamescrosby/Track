@@ -32,6 +32,19 @@ class GpxWriterTest {
     }
 
     @Test
+    fun eachStretchBetweenPausesIsItsOwnSegment() {
+        val pts = listOf(
+            TrackPoint(52.0, -2.0, null, null, null, 1_796_000_000_000, segment = 0),
+            TrackPoint(52.1, -2.0, null, null, null, 1_796_000_001_000, segment = 0),
+            TrackPoint(52.2, -2.0, null, null, null, 1_796_000_900_000, segment = 1),
+        )
+        val segs = parse(GpxWriter.write("Paused", pts)).getElementsByTagName("trkseg")
+        assertEquals(2, segs.length)
+        assertEquals(2, (segs.item(0) as Element).getElementsByTagName("trkpt").length)
+        assertEquals(1, (segs.item(1) as Element).getElementsByTagName("trkpt").length)
+    }
+
+    @Test
     fun aNameWithSpecialCharactersStillParses() {
         val name = "Tom & Jerry's <loop> \"A\""
         val root = parse(GpxWriter.write(name, points))

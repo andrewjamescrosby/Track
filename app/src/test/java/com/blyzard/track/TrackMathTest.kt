@@ -28,6 +28,18 @@ class TrackMathTest {
     }
 
     @Test
+    fun theGapAcrossAPauseIsNotCounted() {
+        val before = TrackPoint(52.0, -2.0, null, null, null, 0, segment = 0)
+        val after = TrackPoint(52.01, -2.0, null, null, null, 0, segment = 1)
+        val further = TrackPoint(52.011, -2.0, null, null, null, 0, segment = 1)
+        assertEquals(
+            TrackMath.haversine(52.01, -2.0, 52.011, -2.0),
+            TrackMath.distance(listOf(before, after, further)),
+            1e-6,
+        )
+    }
+
+    @Test
     fun noPointsOrOnePointHasNoLength() {
         assertEquals(0.0, TrackMath.distance(emptyList()), 0.0)
         assertEquals(0.0, TrackMath.distance(listOf(pt(52.0, -2.0))), 0.0)

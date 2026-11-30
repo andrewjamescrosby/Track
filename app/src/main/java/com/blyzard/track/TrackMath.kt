@@ -19,13 +19,13 @@ object TrackMath {
         return 2 * EARTH_RADIUS_M * asin(sqrt(a.coerceIn(0.0, 1.0)))
     }
 
-    /** Length of a track in metres: the sum of the legs between successive points. */
+    /** Length of a track in metres: the sum of the legs between successive points, not counting any gap across a pause. */
     fun distance(points: List<TrackPoint>): Double {
         var total = 0.0
         for (i in 1 until points.size) {
             val a = points[i - 1]
             val b = points[i]
-            total += haversine(a.lat, a.lon, b.lat, b.lon)
+            if (a.segment == b.segment) total += haversine(a.lat, a.lon, b.lat, b.lon)
         }
         return total
     }

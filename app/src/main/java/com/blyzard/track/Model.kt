@@ -9,6 +9,8 @@ data class TrackPoint(
     val speed: Float?,
     /** Milliseconds since the epoch, UTC. */
     val time: Long,
+    /** Goes up by one each time a paused recording resumes. The line is not drawn across a pause. */
+    val segment: Int = 0,
 )
 
 data class Track(
@@ -20,4 +22,8 @@ data class Track(
     val distanceM: Double,
     val intervalSec: Int,
     val pointCount: Int,
-)
+    val pausedMs: Long = 0,
+) {
+    /** How long it was recording, leaving out pauses. */
+    fun activeMs(): Long = ((endedAt ?: startedAt) - startedAt - pausedMs).coerceAtLeast(0)
+}

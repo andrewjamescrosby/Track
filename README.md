@@ -3,6 +3,7 @@
 An Android app that records where you go and shows it on an OpenStreetMap map.
 
 - **Start / Stop** a recording. It keeps going with the screen off or the app in the background; a notification shows while it runs.
+- **Pause / Resume** a recording, from the app or the notification. While paused, GPS is off, so a pause costs no battery. Paused time is left out of the track's duration, and the map doesn't draw a line across the pause or count it in the distance.
 - **Save** the track with a name when you stop, or discard it.
 - **Choose how often** a position is recorded: from every second to every five minutes.
 - **Saved tracks** are listed newest first. Tap one to see it drawn on the map with its distance, duration and number of points.

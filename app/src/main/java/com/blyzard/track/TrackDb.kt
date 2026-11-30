@@ -12,7 +12,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * Each point is written as it arrives, so a track survives the app being killed.
  * A track is "unsaved" from Start until the user names and saves it.
  */
-class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.db", null, 2) {
+class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.db", null, 3) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -27,7 +27,8 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
                 ended_at INTEGER,
                 saved INTEGER NOT NULL DEFAULT 0,
                 distance_m REAL NOT NULL DEFAULT 0,
-                interval_s INTEGER NOT NULL DEFAULT 0)"""
+                interval_s INTEGER NOT NULL DEFAULT 0,
+                paused_ms INTEGER NOT NULL DEFAULT 0)"""
         )
         db.execSQL(
             """CREATE TABLE points(
@@ -38,7 +39,8 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
                 alt REAL,
                 acc REAL,
                 speed REAL,
-                time INTEGER NOT NULL)"""
+                time INTEGER NOT NULL,
+                segment INTEGER NOT NULL DEFAULT 0)"""
         )
         db.execSQL("CREATE INDEX points_track ON points(track_id, id)")
         createPlaceCache(db)
@@ -46,6 +48,10 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if (oldVersion < 2) createPlaceCache(db)
+        if (oldVersion < 3) {
+            db.execSQL("ALTER TABLE points ADD COLUMN segment INTEGER NOT NULL DEFAULT 0")
+            db.execSQL("ALTER TABLE tracks ADD COLUMN paused_ms INTEGER NOT NULL DEFAULT 0")
+        }
     }
 
     /** What OpenStreetMap said is at a spot, so each spot is asked about once. */
@@ -93,8 +99,14 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
             if (p.accuracy != null) put("acc", p.accuracy)
             if (p.speed != null) put("speed", p.speed)
             put("time", p.time)
+            put("segment", p.segment)
         }
         writableDatabase.insertOrThrow("points", null, v)
+    }
+
+    fun setPausedMs(trackId: Long, pausedMs: Long) {
+        val v = ContentValues().apply { put("paused_ms", pausedMs) }
+        writableDatabase.update("tracks", v, "id = ?", arrayOf(trackId.toString()))
     }
 
     fun setEnded(trackId: Long, endedAt: Long) {
@@ -143,7 +155,7 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
         queryTracks("saved = 0 AND id != ?", arrayOf(exceptId.toString()), "started_at ASC").firstOrNull()
 
     private fun queryTracks(where: String, args: Array<String>?, order: String?): List<Track> {
-        val sql = "SELECT t.id, t.name, t.started_at, t.ended_at, t.saved, t.distance_m, t.interval_s, " +
+        val sql = "SELECT t.id, t.name, t.started_at, t.ended_at, t.saved, t.distance_m, t.interval_s, t.paused_ms, " +
             "(SELECT COUNT(*) FROM points p WHERE p.track_id = t.id) FROM tracks t WHERE " + where +
             (if (order != null) " ORDER BY $order" else "")
         val out = ArrayList<Track>()
@@ -158,7 +170,8 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
                         saved = c.getInt(4) == 1,
                         distanceM = c.getDouble(5),
                         intervalSec = c.getInt(6),
-                        pointCount = c.getInt(7),
+                        pausedMs = c.getLong(7),
+                        pointCount = c.getInt(8),
                     )
                 )
             }
@@ -169,7 +182,7 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
     fun points(trackId: Long): List<TrackPoint> {
         val out = ArrayList<TrackPoint>()
         readableDatabase.rawQuery(
-            "SELECT lat, lon, alt, acc, speed, time FROM points WHERE track_id = ? ORDER BY id",
+            "SELECT lat, lon, alt, acc, speed, time, segment FROM points WHERE track_id = ? ORDER BY id",
             arrayOf(trackId.toString())
         ).use { c ->
             while (c.moveToNext()) out.add(readPoint(c))
@@ -184,6 +197,7 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
         accuracy = if (c.isNull(3)) null else c.getFloat(3),
         speed = if (c.isNull(4)) null else c.getFloat(4),
         time = c.getLong(5),
+        segment = c.getInt(6),
     )
 
     companion object {

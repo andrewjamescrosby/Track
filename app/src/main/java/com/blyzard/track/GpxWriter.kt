@@ -11,8 +11,14 @@ object GpxWriter {
         sb.append("<gpx version=\"1.1\" creator=\"Track\" xmlns=\"http://www.topografix.com/GPX/1/1\">\n")
         sb.append("  <trk>\n")
         sb.append("    <name>").append(escape(name)).append("</name>\n")
-        sb.append("    <trkseg>\n")
+        // One <trkseg> per stretch between pauses, so other tools don't join across a pause either.
+        var segment: Int? = null
         for (p in points) {
+            if (p.segment != segment) {
+                if (segment != null) sb.append("    </trkseg>\n")
+                sb.append("    <trkseg>\n")
+                segment = p.segment
+            }
             sb.append("      <trkpt lat=\"").append(coord(p.lat))
                 .append("\" lon=\"").append(coord(p.lon)).append("\">")
             if (p.altitude != null) {
@@ -21,7 +27,7 @@ object GpxWriter {
             sb.append("<time>").append(Instant.ofEpochMilli(p.time).toString()).append("</time>")
             sb.append("</trkpt>\n")
         }
-        sb.append("    </trkseg>\n")
+        if (segment != null) sb.append("    </trkseg>\n")
         sb.append("  </trk>\n")
         sb.append("</gpx>\n")
         return sb.toString()

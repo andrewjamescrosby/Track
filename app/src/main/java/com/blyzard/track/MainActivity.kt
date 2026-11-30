@@ -33,11 +33,14 @@ class MainActivity : AppCompatActivity() {
     private lateinit var db: TrackDb
     private lateinit var map: MapView
     private lateinit var myLocation: MyLocationNewOverlay
-    private lateinit var liveLine: Polyline
+    /** One line per stretch between pauses. */
+    private val liveLines = ArrayList<Polyline>()
+    private var drawnSegment = Int.MIN_VALUE
     private lateinit var tail: Polyline
     private lateinit var dots: PointDots
     private val livePoints = ArrayList<GeoPoint>()
     private lateinit var startStop: MaterialButton
+    private lateinit var pauseResume: MaterialButton
     private lateinit var intervalButton: MaterialButton
     private lateinit var statsCard: View
     private lateinit var stats: TextView
@@ -73,6 +76,7 @@ class MainActivity : AppCompatActivity() {
 
         map = findViewById(R.id.map)
         startStop = findViewById(R.id.startStop)
+        pauseResume = findViewById(R.id.pauseResume)
         intervalButton = findViewById(R.id.interval)
         statsCard = findViewById(R.id.statsCard)
         stats = findViewById(R.id.stats)
@@ -83,8 +87,6 @@ class MainActivity : AppCompatActivity() {
 
         tail = MapSetup.tailLine(this, map)
         map.overlays.add(tail)
-        liveLine = MapSetup.trackLine(this, map)
-        map.overlays.add(liveLine)
         dots = PointDots(this)
         map.overlays.add(dots)
 
@@ -102,6 +104,11 @@ class MainActivity : AppCompatActivity() {
 
         startStop.setOnClickListener {
             if (Recorder.state.value != null) stopRecording() else requestStart()
+        }
+        pauseResume.setOnClickListener {
+            val s = Recorder.state.value ?: return@setOnClickListener
+            val action = if (s.paused) TrackingService.ACTION_RESUME else TrackingService.ACTION_PAUSE
+            startService(Intent(this, TrackingService::class.java).setAction(action))
         }
         intervalButton.setOnClickListener { chooseInterval() }
         findViewById<View>(R.id.tracks).setOnClickListener {
@@ -196,12 +203,12 @@ class MainActivity : AppCompatActivity() {
             startStop.backgroundTintList =
                 ColorStateList.valueOf(ContextCompat.getColor(this, R.color.brand))
             intervalButton.isEnabled = true
+            pauseResume.visibility = View.GONE
             statsCard.visibility = View.GONE
             ticker.removeCallbacks(tick)
             if (drawnTrackId != -1L) {
-                liveLine.setPoints(emptyList())
+                clearLines()
                 tail.setPoints(emptyList())
-                livePoints.clear()
                 dots.points = emptyList()
                 drawnTrackId = -1L
                 drawnCount = 0
@@ -215,20 +222,17 @@ class MainActivity : AppCompatActivity() {
         startStop.backgroundTintList =
             ColorStateList.valueOf(ContextCompat.getColor(this, R.color.stop))
         intervalButton.isEnabled = false
+        pauseResume.visibility = View.VISIBLE
+        pauseResume.setText(if (s.paused) R.string.resume else R.string.pause)
         statsCard.visibility = View.VISIBLE
 
         val last = s.last
         when {
             drawnTrackId == s.trackId && drawnCount == s.pointCount -> {}
-            drawnTrackId == s.trackId && s.pointCount == drawnCount + 1 && last != null -> {
-                val g = GeoPoint(last.lat, last.lon)
-                livePoints.add(g)
-                liveLine.addPoint(g)
-            }
+            drawnTrackId == s.trackId && s.pointCount == drawnCount + 1 && last != null -> addLivePoint(last)
             else -> {
-                livePoints.clear()
-                db.points(s.trackId).mapTo(livePoints) { GeoPoint(it.lat, it.lon) }
-                liveLine.setPoints(livePoints)
+                clearLines()
+                db.points(s.trackId).forEach { addLivePoint(it) }
             }
         }
         dots.points = livePoints.toList()
@@ -241,21 +245,43 @@ class MainActivity : AppCompatActivity() {
         ticker.postDelayed(tick, 1000)
     }
 
+    private fun addLivePoint(p: TrackPoint) {
+        if (liveLines.isEmpty() || p.segment != drawnSegment) {
+            // A new line after each pause, under the dots and the location marker.
+            val line = MapSetup.trackLine(this, map)
+            map.overlays.add(map.overlays.indexOf(dots), line)
+            liveLines.add(line)
+            drawnSegment = p.segment
+        }
+        val g = GeoPoint(p.lat, p.lon)
+        liveLines.last().addPoint(g)
+        livePoints.add(g)
+    }
+
+    private fun clearLines() {
+        for (line in liveLines) map.overlays.remove(line)
+        liveLines.clear()
+        livePoints.clear()
+        drawnSegment = Int.MIN_VALUE
+    }
+
     private fun updateStats() {
         val s = Recorder.state.value ?: return
         updateTail(s)
-        stats.text = if (s.pointCount == 0) {
-            "${Format.duration(System.currentTimeMillis() - s.startedAt)} · ${getString(R.string.waiting_for_fix)}"
+        val active = s.activeMs(System.currentTimeMillis())
+        val body = if (s.pointCount == 0) {
+            "${Format.duration(active)} · ${getString(R.string.waiting_for_fix)}"
         } else {
-            Format.summary(s.pointCount, s.distanceM, System.currentTimeMillis() - s.startedAt)
+            Format.summary(s.pointCount, s.distanceM, active)
         }
+        stats.text = if (s.paused) "${getString(R.string.paused)} · $body" else body
     }
 
     /** The line only grows when a point is recorded; the dashed tail shows the way to where you are now. */
     private fun updateTail(s: RecState) {
         val last = s.last
         val here = myLocation.myLocation
-        if (last == null || here == null) {
+        if (last == null || here == null || s.paused) {
             if (tail.actualPoints.isNotEmpty()) tail.setPoints(emptyList())
         } else {
             tail.setPoints(listOf(GeoPoint(last.lat, last.lon), GeoPoint(here.latitude, here.longitude)))
@@ -283,7 +309,7 @@ class MainActivity : AppCompatActivity() {
         val name = view.findViewById<EditText>(R.id.trackName)
         name.setText(Format.dateTime(track.startedAt))
         view.findViewById<TextView>(R.id.summary).text =
-            Format.summary(points.size, TrackMath.distance(points), endedAt - track.startedAt)
+            Format.summary(points.size, TrackMath.distance(points), (endedAt - track.startedAt - track.pausedMs).coerceAtLeast(0))
 
         saveDialog = MaterialAlertDialogBuilder(this)
             .setTitle(R.string.save_track)

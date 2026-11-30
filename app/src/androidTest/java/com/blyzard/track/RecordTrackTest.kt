@@ -148,7 +148,18 @@ class RecordTrackTest {
             onView(withId(R.id.stats)).check(matches(withText(containsString("5 points"))))
             shell("screencap -p $SCREENS/1-recording.png")
 
-            // A fix that arrives sooner than the interval must not be recorded.
+            // Paused: GPS is off and nothing is recorded.
+            onView(withId(R.id.pauseResume)).check(matches(withText(R.string.pause))).perform(click())
+            waitFor("recording to pause") { recState()?.paused == true }
+            onView(withId(R.id.stats)).check(matches(withText(startsWith("Paused"))))
+            pushFix(52.8850, -2.6540)
+            Thread.sleep(1500)
+            assertEquals("a fix was recorded while paused", fixes, recState()?.pointCount)
+            shell("screencap -p $SCREENS/1b-paused.png")
+            onView(withId(R.id.pauseResume)).check(matches(withText(R.string.resume))).perform(click())
+            waitFor("recording to resume") { recState()?.paused == false }
+
+            // The first fix after resuming starts a new segment, 1.1 km on from where it paused.
             pushFix(52.8900, -2.6540)
             waitFor("fix 6 to be recorded") { recState()?.pointCount == fixes + 1 }
             pushFix(52.8950, -2.6540)
@@ -177,9 +188,11 @@ class RecordTrackTest {
         assertEquals("Test walk", saved.name)
         assertEquals(fixes + 1, saved.pointCount)
         assertNull(db.unsavedTrack())
-        // Four legs of 0.001 degrees, then one of 0.010 degrees: 0.014 degrees of latitude.
-        assertEquals(0.014 * 111_195, saved.distanceM, 5.0)
+        // Four legs of 0.001 degrees. The 0.010 degrees across the pause are not counted.
+        assertEquals(0.004 * 111_195, saved.distanceM, 5.0)
+        assertTrue("paused time was not kept", saved.pausedMs >= 1000)
         val points = db.points(saved.id)
+        assertEquals(listOf(0, 0, 0, 0, 0, 1), points.map { it.segment })
         assertEquals(52.8760, points.first().lat, 1e-6)
         assertEquals(52.8900, points.last().lat, 1e-6)
         assertTrue(points.zipWithNext().all { (a, b) -> b.time > a.time })
@@ -189,7 +202,7 @@ class RecordTrackTest {
             shell("screencap -p $SCREENS/2-saved-tracks.png")
             onView(withText("Test walk")).perform(click())
             onView(withId(R.id.stats)).check(matches(withText(containsString("6 points"))))
-            onView(withId(R.id.stats)).check(matches(withText(containsString("1.56 km"))))
+            onView(withId(R.id.stats)).check(matches(withText(containsString("445 m"))))
             // Six seconds of travel: no stops, one journey, at a pace only a car could manage.
             onView(withText(R.string.no_stops)).check(matches(isDisplayed()))
             onView(withText(startsWith("Drive · "))).check(matches(isDisplayed()))

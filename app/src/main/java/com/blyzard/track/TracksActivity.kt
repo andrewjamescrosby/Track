@@ -40,7 +40,7 @@ class TracksActivity : AppCompatActivity() {
                 row.findViewById<TextView>(android.R.id.text1).text = t.name
                 row.findViewById<TextView>(android.R.id.text2).text =
                     Format.dateTime(t.startedAt) + " · " +
-                    Format.summary(t.pointCount, t.distanceM, (t.endedAt ?: t.startedAt) - t.startedAt)
+                    Format.summary(t.pointCount, t.distanceM, t.activeMs())
                 return row
             }
         }
