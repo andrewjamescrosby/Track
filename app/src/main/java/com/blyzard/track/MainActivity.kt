@@ -34,6 +34,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var map: MapView
     private lateinit var myLocation: MyLocationNewOverlay
     private lateinit var liveLine: Polyline
+    private lateinit var tail: Polyline
+    private lateinit var dots: PointDots
+    private val livePoints = ArrayList<GeoPoint>()
     private lateinit var startStop: MaterialButton
     private lateinit var intervalButton: MaterialButton
     private lateinit var statsCard: View
@@ -78,8 +81,12 @@ class MainActivity : AppCompatActivity() {
         map.controller.setZoom(6.0)
         map.controller.setCenter(GeoPoint(54.5, -3.0))
 
+        tail = MapSetup.tailLine(this, map)
+        map.overlays.add(tail)
         liveLine = MapSetup.trackLine(this, map)
         map.overlays.add(liveLine)
+        dots = PointDots(this)
+        map.overlays.add(dots)
 
         myLocation = MyLocationNewOverlay(GpsMyLocationProvider(this), map)
         myLocation.setDirectionArrow(LocationIcons.dot(this), LocationIcons.heading(this))
@@ -193,6 +200,9 @@ class MainActivity : AppCompatActivity() {
             ticker.removeCallbacks(tick)
             if (drawnTrackId != -1L) {
                 liveLine.setPoints(emptyList())
+                tail.setPoints(emptyList())
+                livePoints.clear()
+                dots.points = emptyList()
                 drawnTrackId = -1L
                 drawnCount = 0
                 map.invalidate()
@@ -210,10 +220,18 @@ class MainActivity : AppCompatActivity() {
         val last = s.last
         when {
             drawnTrackId == s.trackId && drawnCount == s.pointCount -> {}
-            drawnTrackId == s.trackId && s.pointCount == drawnCount + 1 && last != null ->
-                liveLine.addPoint(GeoPoint(last.lat, last.lon))
-            else -> liveLine.setPoints(db.points(s.trackId).map { GeoPoint(it.lat, it.lon) })
+            drawnTrackId == s.trackId && s.pointCount == drawnCount + 1 && last != null -> {
+                val g = GeoPoint(last.lat, last.lon)
+                livePoints.add(g)
+                liveLine.addPoint(g)
+            }
+            else -> {
+                livePoints.clear()
+                db.points(s.trackId).mapTo(livePoints) { GeoPoint(it.lat, it.lon) }
+                liveLine.setPoints(livePoints)
+            }
         }
+        dots.points = livePoints.toList()
         drawnTrackId = s.trackId
         drawnCount = s.pointCount
         map.invalidate()
@@ -225,11 +243,24 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateStats() {
         val s = Recorder.state.value ?: return
+        updateTail(s)
         stats.text = if (s.pointCount == 0) {
             "${Format.duration(System.currentTimeMillis() - s.startedAt)} · ${getString(R.string.waiting_for_fix)}"
         } else {
             Format.summary(s.pointCount, s.distanceM, System.currentTimeMillis() - s.startedAt)
         }
+    }
+
+    /** The line only grows when a point is recorded; the dashed tail shows the way to where you are now. */
+    private fun updateTail(s: RecState) {
+        val last = s.last
+        val here = myLocation.myLocation
+        if (last == null || here == null) {
+            if (tail.actualPoints.isNotEmpty()) tail.setPoints(emptyList())
+        } else {
+            tail.setPoints(listOf(GeoPoint(last.lat, last.lon), GeoPoint(here.latitude, here.longitude)))
+        }
+        map.invalidate()
     }
 
     // ---- saving ----

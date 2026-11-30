@@ -77,6 +77,7 @@ class TrackViewActivity : AppCompatActivity() {
         val line = MapSetup.trackLine(this, map)
         line.setPoints(geo)
         map.overlays.add(line)
+        map.overlays.add(PointDots(this).also { it.points = geo })
 
         map.overlays.add(marker(geo.first(), getString(R.string.start_marker)))
         if (geo.size > 1) map.overlays.add(marker(geo.last(), getString(R.string.end_marker)))
