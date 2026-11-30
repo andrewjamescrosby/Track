@@ -12,7 +12,7 @@ import android.database.sqlite.SQLiteOpenHelper
  * Each point is written as it arrives, so a track survives the app being killed.
  * A track is "unsaved" from Start until the user names and saves it.
  */
-class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.db", null, 1) {
+class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.db", null, 2) {
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -41,9 +41,40 @@ class TrackDb private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "tracks.
                 time INTEGER NOT NULL)"""
         )
         db.execSQL("CREATE INDEX points_track ON points(track_id, id)")
+        createPlaceCache(db)
     }
 
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {}
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) createPlaceCache(db)
+    }
+
+    /** What OpenStreetMap said is at a spot, so each spot is asked about once. */
+    private fun createPlaceCache(db: SQLiteDatabase) {
+        db.execSQL(
+            """CREATE TABLE IF NOT EXISTS place_cache(
+                key TEXT PRIMARY KEY,
+                json TEXT NOT NULL,
+                fetched_at INTEGER NOT NULL)"""
+        )
+    }
+
+    fun clearPlaceCache() {
+        writableDatabase.delete("place_cache", null, null)
+    }
+
+    fun cachedPlaces(key: String): String? =
+        readableDatabase.rawQuery("SELECT json FROM place_cache WHERE key = ?", arrayOf(key)).use {
+            if (it.moveToFirst()) it.getString(0) else null
+        }
+
+    fun cachePlaces(key: String, json: String) {
+        val v = ContentValues().apply {
+            put("key", key)
+            put("json", json)
+            put("fetched_at", System.currentTimeMillis())
+        }
+        writableDatabase.insertWithOnConflict("place_cache", null, v, SQLiteDatabase.CONFLICT_REPLACE)
+    }
 
     fun createTrack(startedAt: Long, intervalSec: Int): Long {
         val v = ContentValues().apply {

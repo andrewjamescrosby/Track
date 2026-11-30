@@ -14,12 +14,14 @@ import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.action.ViewActions.closeSoftKeyboard
 import androidx.test.espresso.action.ViewActions.replaceText
 import androidx.test.espresso.assertion.ViewAssertions.matches
+import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
 import androidx.test.espresso.matcher.ViewMatchers.withId
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.rule.GrantPermissionRule
 import org.hamcrest.CoreMatchers.containsString
+import org.hamcrest.CoreMatchers.startsWith
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -188,6 +190,9 @@ class RecordTrackTest {
             onView(withText("Test walk")).perform(click())
             onView(withId(R.id.stats)).check(matches(withText(containsString("6 points"))))
             onView(withId(R.id.stats)).check(matches(withText(containsString("1.56 km"))))
+            // Six seconds of travel: no stops, one journey, at a pace only a car could manage.
+            onView(withText(R.string.no_stops)).check(matches(isDisplayed()))
+            onView(withText(startsWith("Drive · "))).check(matches(isDisplayed()))
             Thread.sleep(4000) // let map tiles arrive for the screenshot
             shell("screencap -p $SCREENS/3-track-on-map.png")
         }

@@ -4,4 +4,5 @@
     <color name="stop">#B3261E</color>
     <color name="track_line">#D81B60</color>
     <color name="icon_bg">#1B6B4A</color>
+    <color name="stop_badge">#6A1B9A</color>
 </resources>

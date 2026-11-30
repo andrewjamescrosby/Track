@@ -27,4 +27,14 @@
     <string name="track_saved">Track saved</string>
     <string name="start_marker">Start</string>
     <string name="end_marker">End</string>
+    <string name="stop_n">Stop %1$d</string>
+    <string name="looking_up">Looking up…</string>
+    <string name="lookup_failed">Couldn\'t look this up. Check the connection and open the track again.</string>
+    <string name="nothing_named">Nothing named on the map here</string>
+    <string name="name_stops">Name stops on OpenStreetMap</string>
+    <string name="name_stops_q">Name your stops?</string>
+    <string name="name_stops_explain">Track can look up what is at each place you stopped, using OpenStreetMap. This sends the position of each stop to OpenStreetMap\'s servers. Nothing else leaves the phone. You can change this later from the menu.</string>
+    <string name="look_up">Look up</string>
+    <string name="not_now">Not now</string>
+    <string name="no_stops">No stops of five minutes or more.</string>
 </resources>

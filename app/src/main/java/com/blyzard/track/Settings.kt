@@ -15,6 +15,17 @@ object Settings {
         prefs(ctx).edit().putInt("interval_sec", seconds).apply()
     }
 
+    /** Whether to look stops up on OpenStreetMap: not yet asked, yes, or no. */
+    const val LOOKUP_ASK = 0
+    const val LOOKUP_YES = 1
+    const val LOOKUP_NO = 2
+
+    fun placeLookup(ctx: Context): Int = prefs(ctx).getInt("place_lookup", LOOKUP_ASK)
+
+    fun setPlaceLookup(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt("place_lookup", value).apply()
+    }
+
     fun askedForNotifications(ctx: Context): Boolean = prefs(ctx).getBoolean("asked_notifications", false)
 
     fun setAskedForNotifications(ctx: Context) {

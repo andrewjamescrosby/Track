@@ -24,6 +24,14 @@ object Format {
         else -> "$seconds seconds"
     }
 
+    /** "38 min", or "1 h 05 min". */
+    fun minutes(ms: Long): String {
+        val m = ((ms + 30_000) / 60_000).coerceAtLeast(0)
+        return if (m < 60) "$m min" else String.format(Locale.ROOT, "%d h %02d min", m / 60, m % 60)
+    }
+
+    fun clock(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
+
     fun dateTime(ms: Long): String =
         SimpleDateFormat("d MMM yyyy HH:mm", Locale.getDefault()).format(Date(ms))
 
