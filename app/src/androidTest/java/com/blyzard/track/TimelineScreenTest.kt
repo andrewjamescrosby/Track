@@ -12,11 +12,16 @@ import androidx.test.espresso.Espresso.onView
 import androidx.test.espresso.action.ViewActions.click
 import androidx.test.espresso.assertion.ViewAssertions.matches
 import androidx.test.espresso.matcher.ViewMatchers.isDisplayed
+import androidx.test.espresso.matcher.ViewMatchers.withId
+import android.widget.SeekBar
+import org.hamcrest.CoreMatchers.containsString
+import org.hamcrest.CoreMatchers.startsWith
 import androidx.test.espresso.matcher.ViewMatchers.withText
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -85,6 +90,7 @@ class TimelineScreenTest {
     fun setUp() {
         db.deleteAll()
         db.clearPlaceCache()
+        Settings.setMiles(ctx, false)
         shell("mkdir -p ${RecordTrackTest.SCREENS}")
         shell("am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS")
     }
@@ -126,6 +132,45 @@ class TimelineScreenTest {
             assertTrue(texts.toString(), texts.none { it == "Stop 1" })
             Thread.sleep(4000) // let map tiles arrive for the screenshot
             shell("screencap -p ${RecordTrackTest.SCREENS}/4-timeline.png")
+        }
+    }
+
+    @After
+    fun tearDown() {
+        Settings.setMiles(ctx, false)
+    }
+
+    @Test
+    fun playsTheTrackBack() {
+        Settings.setPlaceLookup(ctx, Settings.LOOKUP_NO)
+        val id = seedTrack()
+        open(id).use { scenario ->
+            // 14½ minutes of track plays at 30×, under half a minute.
+            onView(withId(R.id.speed)).check(matches(withText("30×")))
+            onView(withId(R.id.playInfo)).check(matches(withText(containsString("· 0 m"))))
+            onView(withId(R.id.play)).check(matches(withText(R.string.play))).perform(click())
+            Thread.sleep(3000)
+            onView(withId(R.id.play)).check(matches(withText(R.string.pause)))
+            var progress = 0
+            scenario.onActivity { progress = it.findViewById<SeekBar>(R.id.seek).progress }
+            // Three seconds at 30× is about 90 s of an 870 s track: about a tenth of the way.
+            assertTrue("progress $progress", progress in 50..200)
+            onView(withId(R.id.playInfo)).check(matches(withText(org.hamcrest.CoreMatchers.not(containsString("· 0 m")))))
+            shell("screencap -p ${RecordTrackTest.SCREENS}/5-playback.png")
+            onView(withId(R.id.play)).perform(click())
+            onView(withId(R.id.play)).check(matches(withText(R.string.play)))
+        }
+    }
+
+    @Test
+    fun showsMilesWhenChosen() {
+        Settings.setPlaceLookup(ctx, Settings.LOOKUP_NO)
+        Settings.setMiles(ctx, true)
+        val id = seedTrack()
+        open(id).use {
+            // 674 m is 0.42 miles.
+            onView(withId(R.id.stats)).check(matches(withText(containsString("0.42 mi"))))
+            onView(withText(startsWith("Walk · 3 min · 219 yd"))).check(matches(isDisplayed()))
         }
     }
 

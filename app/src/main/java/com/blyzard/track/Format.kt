@@ -10,9 +10,19 @@ object Format {
         return String.format(Locale.ROOT, "%02d:%02d:%02d", s / 3600, (s % 3600) / 60, s % 60)
     }
 
-    fun distance(metres: Double): String =
-        if (metres < 1000) String.format(Locale.ROOT, "%.0f m", metres)
+    /** Miles rather than kilometres. Set from [Settings] when the app starts and when it changes. */
+    @Volatile
+    var miles = false
+
+    fun distance(metres: Double): String {
+        if (miles) {
+            val mi = metres / 1609.344
+            return if (mi < 0.1) String.format(Locale.ROOT, "%.0f yd", metres / 0.9144)
+            else String.format(Locale.ROOT, "%.2f mi", mi)
+        }
+        return if (metres < 1000) String.format(Locale.ROOT, "%.0f m", metres)
         else String.format(Locale.ROOT, "%.2f km", metres / 1000)
+    }
 
     fun points(n: Int): String = if (n == 1) "1 point" else "$n points"
 

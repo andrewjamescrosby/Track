@@ -15,6 +15,13 @@ object Settings {
         prefs(ctx).edit().putInt("interval_sec", seconds).apply()
     }
 
+    fun miles(ctx: Context): Boolean = prefs(ctx).getBoolean("miles", false)
+
+    fun setMiles(ctx: Context, miles: Boolean) {
+        prefs(ctx).edit().putBoolean("miles", miles).apply()
+        Format.miles = miles
+    }
+
     /** Whether to look stops up on OpenStreetMap: not yet asked, yes, or no. */
     const val LOOKUP_ASK = 0
     const val LOOKUP_YES = 1

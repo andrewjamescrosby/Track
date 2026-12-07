@@ -4,6 +4,11 @@
     <string name="start">Start</string>
     <string name="stop">Stop</string>
     <string name="pause">Pause</string>
+    <string name="play">Play</string>
+    <string name="units">Units</string>
+    <string name="kilometres">Kilometres</string>
+    <string name="miles">Miles</string>
+    <string name="playback_speed">Playback speed</string>
     <string name="resume">Resume</string>
     <string name="paused">Paused</string>
     <string name="save">Save</string>

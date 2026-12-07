@@ -100,6 +100,7 @@ class RecordTrackTest {
         lm.addTestProvider(gps, false, false, false, false, true, true, true, 1, 1)
         lm.setTestProviderEnabled(gps, true)
         Settings.setIntervalSec(ctx, 1)
+        Settings.setMiles(ctx, false)
         TrackDb.get(ctx).deleteAll()
         shell("mkdir -p $SCREENS")
         // A freshly booted emulator sometimes shows a system dialog over the app.

@@ -3,14 +3,19 @@ package com.blyzard.track
 import android.content.Intent
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.FileProvider
+import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
@@ -35,6 +40,36 @@ class TrackViewActivity : AppCompatActivity() {
     private val stopRows = HashMap<Int, StopRow>()
     private val stopMarkers = HashMap<Int, Marker>()
     private var lookups: ExecutorService? = null
+
+    // Playback
+    private lateinit var playback: Playback
+    private lateinit var playButton: MaterialButton
+    private lateinit var speedButton: MaterialButton
+    private lateinit var seek: SeekBar
+    private lateinit var playInfo: TextView
+    private var playhead: Marker? = null
+    private var playMs = 0L
+    private var speed = 1
+    private var playing = false
+    private var dragging = false
+    private var lastFrameAt = 0L
+    private val handler = Handler(Looper.getMainLooper())
+    private val frame = object : Runnable {
+        override fun run() {
+            if (!playing) return
+            val now = SystemClock.uptimeMillis()
+            playMs += (now - lastFrameAt) * speed
+            lastFrameAt = now
+            if (playMs >= playback.durationMs) {
+                playMs = playback.durationMs
+                showPlayhead(follow = true)
+                stopPlaying()
+                return
+            }
+            showPlayhead(follow = true)
+            handler.postDelayed(this, FRAME_MS)
+        }
+    }
 
     private class StopRow(val title: TextView, val detail: TextView, val others: TextView, val baseDetail: String)
 
@@ -63,8 +98,95 @@ class TrackViewActivity : AppCompatActivity() {
         timeline = findViewById(R.id.timeline)
         MapSetup.configure(map)
         drawTrack()
+        setUpPlayback()
         showTimeline()
         lookUpPlacesIfAllowed()
+    }
+
+    // ---- playback ----
+
+    private fun setUpPlayback() {
+        playButton = findViewById(R.id.play)
+        speedButton = findViewById(R.id.speed)
+        seek = findViewById(R.id.seek)
+        playInfo = findViewById(R.id.playInfo)
+        playback = Playback(points)
+        if (points.size < 2 || playback.durationMs <= 0) {
+            findViewById<View>(R.id.playbackBar).visibility = View.GONE
+            return
+        }
+        speed = Playback.defaultSpeed(playback.durationMs)
+        showSpeed()
+        showPlayInfo()
+
+        playhead = Marker(map).apply {
+            icon = BitmapDrawable(resources, LocationIcons.playhead(this@TrackViewActivity))
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            setOnMarkerClickListener { _, _ -> true } // no pop-up when tapped
+            isEnabled = false // hidden until playback starts or the slider moves
+        }
+        map.overlays.add(playhead)
+
+        playButton.setOnClickListener { if (playing) stopPlaying() else startPlaying() }
+        speedButton.setOnClickListener {
+            val speeds = Playback.SPEEDS
+            speed = speeds[(speeds.indexOf(speed) + 1) % speeds.size]
+            showSpeed()
+        }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(bar: SeekBar, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                playMs = playback.durationMs * progress / bar.max
+                showPlayhead(follow = true)
+            }
+
+            override fun onStartTrackingTouch(bar: SeekBar) {
+                dragging = true
+            }
+
+            override fun onStopTrackingTouch(bar: SeekBar) {
+                dragging = false
+            }
+        })
+    }
+
+    private fun startPlaying() {
+        if (playMs >= playback.durationMs) playMs = 0 // play again from the start
+        playing = true
+        playButton.setText(R.string.pause)
+        lastFrameAt = SystemClock.uptimeMillis()
+        showPlayhead(follow = true)
+        handler.postDelayed(frame, FRAME_MS)
+    }
+
+    private fun stopPlaying() {
+        playing = false
+        handler.removeCallbacks(frame)
+        if (::playButton.isInitialized) playButton.setText(R.string.play)
+    }
+
+    private fun showSpeed() {
+        speedButton.text = "$speed×"
+    }
+
+    private fun showPlayInfo() {
+        val pos = playback.positionAt(playMs) ?: return
+        playInfo.text = "${Format.clock(pos.clock)} · ${Format.distance(pos.distanceM)}"
+    }
+
+    private fun showPlayhead(follow: Boolean) {
+        val pos = playback.positionAt(playMs) ?: return
+        val marker = playhead ?: return
+        val here = GeoPoint(pos.lat, pos.lon)
+        marker.position = here
+        marker.isEnabled = true
+        if (!dragging && playback.durationMs > 0) {
+            seek.progress = (playMs * seek.max / playback.durationMs).toInt()
+        }
+        playInfo.text = "${Format.clock(pos.clock)} · ${Format.distance(pos.distanceM)}"
+        // Keep the marker on screen without chasing it every frame.
+        if (follow && !map.boundingBox.contains(pos.lat, pos.lon)) map.controller.animateTo(here)
+        map.invalidate()
     }
 
     private fun stops() = segments.filterIsInstance<Segment.Stop>()
@@ -244,6 +366,7 @@ class TrackViewActivity : AppCompatActivity() {
     }
 
     override fun onPause() {
+        stopPlaying()
         if (::map.isInitialized) map.onPause()
         super.onPause()
     }
@@ -337,5 +460,6 @@ class TrackViewActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_TRACK_ID = "track_id"
+        private const val FRAME_MS = 40L
     }
 }

@@ -11,6 +11,8 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings as SystemSettings
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.EditText
 import android.widget.TextView
@@ -344,6 +346,31 @@ class MainActivity : AppCompatActivity() {
                 saveDialog = null
                 offerToSaveUnsavedTrack()
             }
+            .show()
+    }
+
+    // ---- units ----
+
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.main, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean = when (item.itemId) {
+        R.id.units -> { chooseUnits(); true }
+        else -> super.onOptionsItemSelected(item)
+    }
+
+    private fun chooseUnits() {
+        val labels = arrayOf(getString(R.string.kilometres), getString(R.string.miles))
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.units)
+            .setSingleChoiceItems(labels, if (Settings.miles(this)) 1 else 0) { dialog, which ->
+                Settings.setMiles(this, which == 1)
+                updateStats()
+                dialog.dismiss()
+            }
+            .setNegativeButton(R.string.cancel, null)
             .show()
     }
 
