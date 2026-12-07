@@ -170,7 +170,10 @@ class TimelineScreenTest {
         open(id).use {
             // 674 m is 0.42 miles.
             onView(withId(R.id.stats)).check(matches(withText(containsString("0.42 mi"))))
-            onView(withText(startsWith("Walk · 3 min · 219 yd"))).check(matches(isDisplayed()))
+            // The first walk is 200 m: over a tenth of a mile, so miles rather than yards.
+            onView(withText(startsWith("Walk · 3 min · 0.12 mi"))).check(matches(isDisplayed()))
+            // The playback readout starts at nothing, which is short enough for yards.
+            onView(withId(R.id.playInfo)).check(matches(withText(containsString("· 0 yd"))))
         }
     }
 
