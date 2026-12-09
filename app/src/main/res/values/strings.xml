@@ -37,7 +37,7 @@
     <string name="end_marker">End</string>
     <string name="stop_n">Stop %1$d</string>
     <string name="looking_up">Looking up…</string>
-    <string name="lookup_failed">Couldn\'t look this up. Check the connection and open the track again.</string>
+    <string name="lookup_failed">Couldn\'t look this up: %1$s. Open the track again to retry.</string>
     <string name="nothing_named">Nothing named on the map here</string>
     <string name="name_stops">Name stops on OpenStreetMap</string>
     <string name="name_stops_q">Name your stops?</string>

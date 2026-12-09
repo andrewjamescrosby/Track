@@ -330,13 +330,14 @@ class TrackViewActivity : AppCompatActivity() {
         }
     }
 
-    private fun showPlace(number: Int, found: List<Place>?) {
+    private fun showPlace(number: Int, result: LookupResult) {
         if (isFinishing || isDestroyed) return
         val row = stopRows[number] ?: return
+        val found = result.places
         when {
             found == null -> {
                 row.title.text = getString(R.string.stop_n, number)
-                row.others.setText(R.string.lookup_failed)
+                row.others.text = getString(R.string.lookup_failed, result.problem ?: "unknown")
                 row.others.visibility = View.VISIBLE
             }
             found.isEmpty() -> {

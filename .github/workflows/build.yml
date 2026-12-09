@@ -60,8 +60,13 @@ jobs:
             adb logcat -c
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             adb shell input keyevent KEYCODE_HOME
-            ./gradlew connectedDebugAndroidTest || (adb logcat -d > logcat.txt; mkdir -p screens; adb pull /sdcard/Download/track-screens screens; exit 1)
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.notClass=com.blyzard.track.LiveLookupTest || (adb logcat -d > logcat.txt; mkdir -p screens; adb pull /sdcard/Download/track-screens screens; exit 1)
             mkdir -p screens && adb pull /sdcard/Download/track-screens screens
+            # Live lookups against the real OpenStreetMap servers: reported, never failing the build.
+            adb logcat -c
+            ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.blyzard.track.LiveLookupTest || echo "Live lookup check failed; see live-lookup.txt"
+            adb logcat -d -s LiveLookup:I > live-lookup.txt || true
+            echo "---- live lookup ----"; cat live-lookup.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -69,5 +74,6 @@ jobs:
           path: |
             screens/
             logcat.txt
+            live-lookup.txt
             app/build/reports/androidTests/
           if-no-files-found: ignore
