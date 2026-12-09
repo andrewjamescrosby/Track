@@ -9,7 +9,8 @@ data class Place(val name: String, val kind: String, val distanceM: Double)
 
 /**
  * Asking OpenStreetMap what is at a stop, and reading the answers.
- * Overpass lists the named places within reach; Nominatim gives an address when there are none.
+ * Overpass lists the named places within reach, Photon does the same when Overpass is down,
+ * and Nominatim gives an address when there are none.
  */
 object Places {
     const val RADIUS_M = 60
@@ -58,6 +59,44 @@ object Places {
         return found
             .sortedWith(compareBy<Found>({ it.rank }, { it.place.distanceM }))
             .distinctBy { it.place.name.lowercase(Locale.ROOT) } // a shop is often both a point and its building
+            .map { it.place }
+            .take(5)
+    }
+
+    fun photonPath(lat: Double, lon: Double): String =
+        "/reverse?lat=${coord(lat)}&lon=${coord(lon)}&radius=${RADIUS_M / 1000.0}&limit=15"
+
+    /**
+     * Named places from Photon, the search service built on OpenStreetMap, ranked the same way
+     * as [parseOverpass]. Postcodes, streets and towns are left out: they are not places you stop at.
+     */
+    fun parsePhoton(json: String, lat: Double, lon: Double): List<Place> {
+        val features = JSONObject(json).optJSONArray("features") ?: return emptyList()
+        class Found(val place: Place, val rank: Int)
+        val found = ArrayList<Found>()
+        for (k in 0 until features.length()) {
+            val f = features.getJSONObject(k)
+            val p = f.optJSONObject("properties") ?: continue
+            val name = p.optString("name", "").trim()
+            val key = p.optString("osm_key", "")
+            if (name.isEmpty() || key !in KINDS) continue
+            val c = f.optJSONObject("geometry")?.optJSONArray("coordinates") ?: continue
+            val plon = c.optDouble(0)
+            val plat = c.optDouble(1)
+            if (plat.isNaN() || plon.isNaN()) continue
+            val value = p.optString("osm_value", "")
+            val kind = if (value.isEmpty() || value == "yes") humanize(key) else humanize(value)
+            val rank = when {
+                key == "building" -> 2
+                p.optString("osm_type") != "N" -> 0
+                else -> 1
+            }
+            found.add(Found(Place(name, kind, TrackMath.haversine(lat, lon, plat, plon)), rank))
+        }
+        return found
+            .filter { it.place.distanceM <= RADIUS_M * 1.5 }
+            .sortedWith(compareBy<Found>({ it.rank }, { it.place.distanceM }))
+            .distinctBy { it.place.name.lowercase(Locale.ROOT) }
             .map { it.place }
             .take(5)
     }

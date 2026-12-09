@@ -13,7 +13,7 @@ An Android app that records where you go and shows it on an OpenStreetMap map.
 - **Kilometres or miles**, from the main screen's menu. Short distances show in metres or yards.
 - Rename, delete, or **export as GPX** from the track's menu.
 
-Tracks are stored on the phone only. The app uses the internet to download map tiles and, if you agree, to look up stops. That sends each stop's position, and nothing else, to OpenStreetMap's Overpass and Nominatim services. Answers are kept on the phone, so a place is asked about once. The first time a track has stops, the app asks; you can change it later from the track's menu.
+Tracks are stored on the phone only. The app uses the internet to download map tiles and, if you agree, to look up stops. That sends each stop's position, and nothing else, to OpenStreetMap's Overpass and Nominatim services, and to Komoot's Photon (a search service built on OpenStreetMap) when Overpass is down. Answers are kept on the phone, so a place is asked about once. The first time a track has stops, the app asks; you can change it later from the track's menu.
 
 ### How stops are found
 

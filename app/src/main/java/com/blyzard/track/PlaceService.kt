@@ -40,6 +40,16 @@ class PlaceService(ctx: Context) {
                     problems.add(describe(e, server))
                 }
             }
+            if (near == null) {
+                // The place search is down: Photon searches the same map data.
+                try {
+                    near = Places.parsePhoton(request(PHOTON + Places.photonPath(lat, lon), null), lat, lon)
+                } catch (e: InterruptedException) {
+                    throw e
+                } catch (e: Exception) {
+                    problems.add(describe(e, PHOTON))
+                }
+            }
             if (!near.isNullOrEmpty()) {
                 db.cachePlaces(key, Places.toJson(near))
                 return LookupResult(near, null)
@@ -75,6 +85,13 @@ class PlaceService(ctx: Context) {
                 }
             )
         }
+        out.add(
+            try {
+                "OK $PHOTON: ${Places.parsePhoton(request(PHOTON + Places.photonPath(lat, lon), null), lat, lon).map { it.name }}"
+            } catch (e: Exception) {
+                "FAILED ${describe(e, PHOTON)}"
+            }
+        )
         out.add(
             try {
                 "OK $NOMINATIM: ${Places.parseNominatim(request(NOMINATIM + Places.nominatimPath(lat, lon), null), lat, lon)?.name}"
@@ -127,8 +144,8 @@ class PlaceService(ctx: Context) {
     companion object {
         private val OVERPASS = listOf(
             "https://overpass-api.de/api/interpreter",
-            "https://overpass.kumi.systems/api/interpreter",
         )
+        private const val PHOTON = "https://photon.komoot.io"
         private const val NOMINATIM = "https://nominatim.openstreetmap.org"
         private const val USER_AGENT = "Track Android app (com.blyzard.track)"
         private const val BUSY_RETRY_MS = 3_000L

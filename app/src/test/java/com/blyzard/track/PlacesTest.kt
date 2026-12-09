@@ -98,4 +98,19 @@ class PlacesTest {
         assertEquals("Fast food", Places.humanize("fast_food"))
         assertEquals("Place of worship", Places.humanize("place_of_worship"))
     }
+
+    @Test
+    fun photonNamesThePlaceAndSkipsPostcodes() {
+        // Trimmed from Photon's real answer at the National Gallery.
+        val json = """{"features":[
+          {"properties":{"osm_type":"W","osm_key":"tourism","osm_value":"gallery","name":"National Gallery"},"geometry":{"coordinates":[-0.1283826,51.508881]}},
+          {"properties":{"osm_type":"R","osm_key":"place","osm_value":"postcode","name":"WC2N 5DN"},"geometry":{"coordinates":[-0.1283,51.5089]}},
+          {"properties":{"osm_type":"N","osm_key":"shop","osm_value":"gift","name":"National Gallery Shop"},"geometry":{"coordinates":[-0.12832,51.50890]}},
+          {"properties":{"osm_type":"N","osm_key":"amenity","osm_value":"cafe","name":"Far Cafe"},"geometry":{"coordinates":[-0.1300,51.5100]}},
+          {"properties":{"osm_type":"W","osm_key":"highway","osm_value":"secondary","name":"Rosemary Lane"},"geometry":{"coordinates":[-0.1283,51.5089]}}
+        ]}"""
+        val got = Places.parsePhoton(json, 51.50891, -0.12830)
+        assertEquals(listOf("National Gallery", "National Gallery Shop"), got.map { it.name })
+        assertEquals("Gallery", got[0].kind)
+    }
 }
