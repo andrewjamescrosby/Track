@@ -9,8 +9,8 @@ import javax.xml.parsers.DocumentBuilderFactory
 
 class GpxWriterTest {
     private val points = listOf(
-        TrackPoint(52.8765432, -2.6543210, 91.25, 4f, 1.2f, 1_796_000_000_000),
-        TrackPoint(52.8770000, -2.6550000, null, null, null, 1_796_000_005_000),
+        TrackPoint(51.5055432, -0.1653210, 91.25, 4f, 1.2f, 1_796_000_000_000),
+        TrackPoint(51.5060000, -0.1660000, null, null, null, 1_796_000_005_000),
     )
 
     private fun parse(xml: String) = DocumentBuilderFactory.newInstance().newDocumentBuilder()
@@ -23,8 +23,8 @@ class GpxWriterTest {
         val pts = root.getElementsByTagName("trkpt")
         assertEquals(2, pts.length)
         val first = pts.item(0) as Element
-        assertEquals("52.8765432", first.getAttribute("lat"))
-        assertEquals("-2.6543210", first.getAttribute("lon"))
+        assertEquals("51.5055432", first.getAttribute("lat"))
+        assertEquals("-0.1653210", first.getAttribute("lon"))
         assertEquals("91.3", first.getElementsByTagName("ele").item(0).textContent)
         assertEquals("2026-11-30T00:53:20Z", first.getElementsByTagName("time").item(0).textContent)
         val second = pts.item(1) as Element

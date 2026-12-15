@@ -145,7 +145,7 @@ class RecordTrackTest {
 
             // Five fixes, each 0.001 degrees of latitude (about 111 m) north of the last.
             for (i in 0 until fixes) {
-                pushFix(52.8760 + i * 0.001, -2.6540)
+                pushFix(51.5050 + i * 0.001, -0.1650)
                 waitFor("fix ${i + 1} to be recorded") { recState()?.pointCount == i + 1 }
                 Thread.sleep(1100)
             }
@@ -157,7 +157,7 @@ class RecordTrackTest {
             onView(withId(R.id.pauseResume)).check(matches(withText(R.string.pause))).perform(click())
             waitFor("recording to pause") { recState()?.paused == true }
             onView(withId(R.id.stats)).check(matches(withText(startsWith("Paused"))))
-            pushFix(52.8850, -2.6540)
+            pushFix(51.5140, -0.1650)
             Thread.sleep(1500)
             assertEquals("a fix was recorded while paused", fixes, recState()?.pointCount)
             shell("screencap -p $SCREENS/1b-paused.png")
@@ -165,9 +165,9 @@ class RecordTrackTest {
             waitFor("recording to resume") { recState()?.paused == false }
 
             // The first fix after resuming starts a new segment, 1.1 km on from where it paused.
-            pushFix(52.8900, -2.6540)
+            pushFix(51.5190, -0.1650)
             waitFor("fix 6 to be recorded") { recState()?.pointCount == fixes + 1 }
-            pushFix(52.8950, -2.6540)
+            pushFix(51.5240, -0.1650)
             Thread.sleep(500)
             assertEquals("a fix inside the interval was recorded", fixes + 1, recState()?.pointCount)
 
@@ -198,8 +198,8 @@ class RecordTrackTest {
         assertTrue("paused time was not kept", saved.pausedMs >= 1000)
         val points = db.points(saved.id)
         assertEquals(listOf(0, 0, 0, 0, 0, 1), points.map { it.segment })
-        assertEquals(52.8760, points.first().lat, 1e-6)
-        assertEquals(52.8900, points.last().lat, 1e-6)
+        assertEquals(51.5050, points.first().lat, 1e-6)
+        assertEquals(51.5190, points.last().lat, 1e-6)
         assertTrue(points.zipWithNext().all { (a, b) -> b.time > a.time })
         assertTrue("speed not kept", points.all { it.speed == 11.11f })
         assertTrue("direction not kept", points.all { it.bearing == 0f })

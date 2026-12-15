@@ -6,8 +6,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PlacesTest {
-    private val lat = 52.9700
-    private val lon = -2.6900
+    private val lat = 51.5079
+    private val lon = -0.1281
 
     // Offsets in degrees: 0.0001 of latitude is about 11 m.
     private val overpass = """
@@ -88,7 +88,7 @@ class PlacesTest {
     @Test
     fun theQueryAsksForNamedPlacesAroundTheStop() {
         val q = Places.overpassQuery(lat, lon)
-        assertTrue(q, q.contains("around:60,52.970000,-2.690000"))
+        assertTrue(q, q.contains("around:60,51.507900,-0.128100"))
         assertTrue(q, q.contains("[name]"))
         assertTrue(q, q.contains("shop|amenity"))
     }
