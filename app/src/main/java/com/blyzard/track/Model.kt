@@ -11,6 +11,8 @@ data class TrackPoint(
     val time: Long,
     /** Goes up by one each time a paused recording resumes. The line is not drawn across a pause. */
     val segment: Int = 0,
+    /** Direction of travel in degrees clockwise from north, as the GPS reported it. Null if it didn't. */
+    val bearing: Float? = null,
 )
 
 data class Track(

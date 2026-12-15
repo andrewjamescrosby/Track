@@ -1,6 +1,7 @@
 package com.blyzard.track
 
 import kotlin.math.asin
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.pow
 import kotlin.math.sin
@@ -28,5 +29,15 @@ object TrackMath {
             if (a.segment == b.segment) total += haversine(a.lat, a.lon, b.lat, b.lon)
         }
         return total
+    }
+
+    /** Initial compass bearing from the first position to the second, 0 to 360 degrees clockwise from north. */
+    fun bearing(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
+        val p1 = Math.toRadians(lat1)
+        val p2 = Math.toRadians(lat2)
+        val dl = Math.toRadians(lon2 - lon1)
+        val y = sin(dl) * cos(p2)
+        val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
+        return (Math.toDegrees(atan2(y, x)) + 360) % 360
     }
 }

@@ -9,8 +9,9 @@ An Android app that records where you go and shows it on an OpenStreetMap map.
 - **Saved tracks** are listed newest first. Tap one to see it drawn on the map with its distance, duration and number of points.
 - Each saved track shows a **timeline**: where you stopped, for how long, and the journeys in between (walk, cycle or drive, judged by speed). Tap a row to see it on the map.
 - **Names for stops**, if you allow it: the app asks OpenStreetMap what is at each stop, such as a shop, café, gallery or an address, and shows the likeliest with the next two as alternatives.
-- **Play back** a saved track: a marker travels the route in its recorded time, speeded up (1× to 600×; it starts at a speed that plays the whole track in about a minute). Drag the slider to jump to any moment. Paused time is skipped.
-- **Kilometres or miles**, from the main screen's menu. Short distances show in metres or yards.
+- **Play back** a saved track: a marker travels the route in its recorded time, speeded up (1× to 600×; it starts at a speed that plays the whole track in about a minute). Drag the slider to jump to any moment. Paused time is skipped. The screen stays on while it plays. The readout under the slider shows the time, distance so far, speed and direction of travel.
+- **Speed and direction** are recorded with every point, as the GPS reports them, and shown while recording ("40 km/h · N 0°"). Each journey in the timeline shows its average speed. GPX exports carry them as `<speed>` (m/s) and `<course>` (degrees) in each point's `<extensions>`.
+- **Kilometres or miles**, from the main screen's menu: distances in metres or yards when short, speeds in km/h or mph.
 - Rename, delete, or **export as GPX** from the track's menu.
 
 Tracks are stored on the phone only. The app uses the internet to download map tiles and, if you agree, to look up stops. That sends each stop's position, and nothing else, to OpenStreetMap's Overpass and Nominatim services, and to Komoot's Photon (a search service built on OpenStreetMap) when Overpass is down. Answers are kept on the phone, so a place is asked about once. The first time a track has stops, the app asks; you can change it later from the track's menu.

@@ -8,6 +8,10 @@ data class PlayPosition(
     val distanceM: Double,
     /** The last recorded point passed. */
     val index: Int,
+    /** Metres per second: the GPS's reading, or worked out from the leg if it gave none. */
+    val speedMps: Double? = null,
+    /** Direction of travel, degrees clockwise from north. Null when standing still. */
+    val bearing: Double? = null,
 )
 
 /**
@@ -46,20 +50,44 @@ class Playback(private val points: List<TrackPoint>) {
             if (at[mid] <= tt) lo = mid else hi = mid - 1
         }
         val a = points[lo]
-        if (lo == points.size - 1) return PlayPosition(a.lat, a.lon, a.time, dist[lo], lo)
+        if (lo == points.size - 1) {
+            val v = a.speed?.toDouble()
+            return PlayPosition(a.lat, a.lon, a.time, dist[lo], lo, v, a.bearing?.toDouble()?.takeIf { moving(v) })
+        }
         val b = points[lo + 1]
         val span = at[lo + 1] - at[lo]
         val f = if (span > 0) (tt - at[lo]).toDouble() / span else 0.0
+        val legM = dist[lo + 1] - dist[lo]
+        val legS = (b.time - a.time) / 1000.0
+        val v = when {
+            a.speed != null && b.speed != null -> a.speed + (b.speed - a.speed) * f
+            span > 0 && legS > 0 -> legM / legS
+            else -> a.speed?.toDouble()
+        }
+        // The way the marker is going along the line; the GPS's reading if the leg is too short to tell.
+        val heading = if (span > 0 && legM >= MIN_LEG_FOR_BEARING_M) {
+            TrackMath.bearing(a.lat, a.lon, b.lat, b.lon)
+        } else {
+            a.bearing?.toDouble()
+        }
         return PlayPosition(
             lat = a.lat + (b.lat - a.lat) * f,
             lon = a.lon + (b.lon - a.lon) * f,
             clock = a.time + ((b.time - a.time) * f).toLong(),
             distanceM = dist[lo] + (dist[lo + 1] - dist[lo]) * f,
             index = lo,
+            speedMps = v,
+            bearing = heading?.takeIf { moving(v) },
         )
     }
 
+    /** Below walking pace a direction is mostly GPS wander. Unknown speed: trust the direction. */
+    private fun moving(v: Double?) = v == null || v >= STILL_MPS
+
     companion object {
+        private const val STILL_MPS = 0.5
+        private const val MIN_LEG_FOR_BEARING_M = 5.0
+
         val SPEEDS = intArrayOf(1, 5, 10, 30, 60, 120, 300, 600)
 
         /** The slowest speed that plays the whole track in a minute or less. */

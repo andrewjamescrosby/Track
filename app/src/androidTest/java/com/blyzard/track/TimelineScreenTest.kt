@@ -151,15 +151,26 @@ class TimelineScreenTest {
             onView(withId(R.id.play)).check(matches(withText(R.string.play))).perform(click())
             Thread.sleep(3000)
             onView(withId(R.id.play)).check(matches(withText(R.string.pause)))
+            assertTrue("screen not kept on while playing", keepsScreenOn(scenario))
             var progress = 0
             scenario.onActivity { progress = it.findViewById<SeekBar>(R.id.seek).progress }
             // Three seconds at 30× is about 90 s of an 870 s track: about a tenth of the way.
             assertTrue("progress $progress", progress in 50..200)
             onView(withId(R.id.playInfo)).check(matches(withText(org.hamcrest.CoreMatchers.not(containsString("· 0 m")))))
             shell("screencap -p ${RecordTrackTest.SCREENS}/5-playback.png")
+            onView(withId(R.id.playInfo)).check(matches(withText(containsString("km/h"))))
             onView(withId(R.id.play)).perform(click())
             onView(withId(R.id.play)).check(matches(withText(R.string.play)))
+            assertTrue("screen still kept on after stopping", !keepsScreenOn(scenario))
         }
+    }
+
+    private fun keepsScreenOn(scenario: ActivityScenario<TrackViewActivity>): Boolean {
+        var on = false
+        scenario.onActivity {
+            on = it.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON != 0
+        }
+        return on
     }
 
     @Test
@@ -174,6 +185,7 @@ class TimelineScreenTest {
             onView(withText(startsWith("Walk · 3 min · 0.12 mi"))).check(matches(isDisplayed()))
             // The playback readout starts at nothing, which is short enough for yards.
             onView(withId(R.id.playInfo)).check(matches(withText(containsString("· 0 yd"))))
+            onView(withId(R.id.playInfo)).check(matches(withText(containsString("mph"))))
         }
     }
 

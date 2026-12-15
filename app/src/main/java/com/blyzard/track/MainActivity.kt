@@ -278,7 +278,10 @@ class MainActivity : AppCompatActivity() {
         } else {
             Format.summary(s.pointCount, s.distanceM, active)
         }
-        stats.text = if (s.paused) "${getString(R.string.paused)} · $body" else body
+        val head = if (s.paused) "${getString(R.string.paused)} · $body" else body
+        // Speed and direction at the last recorded point; not while paused, when they'd be stale.
+        val motion = s.last?.takeIf { !s.paused }?.let { Format.motion(it.speed?.toDouble(), it.bearing?.toDouble()) }
+        stats.text = if (motion != null) "$head\n$motion" else head
     }
 
     /** The line only grows when a point is recorded; the dashed tail shows the way to where you are now. */

@@ -211,6 +211,7 @@ class TrackingService : Service(), LocationListener {
             speed = if (location.hasSpeed()) location.speed else null,
             time = System.currentTimeMillis(),
             segment = s.segment,
+            bearing = if (location.hasBearing()) location.bearing else null,
         )
         db.addPoint(s.trackId, p)
 

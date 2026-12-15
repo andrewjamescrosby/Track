@@ -9,6 +9,7 @@ import android.os.SystemClock
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
+import android.view.WindowManager
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -155,6 +156,8 @@ class TrackViewActivity : AppCompatActivity() {
         playing = true
         playButton.setText(R.string.pause)
         lastFrameAt = SystemClock.uptimeMillis()
+        // The screen stays on while it plays, and may sleep again once it stops.
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         showPlayhead(follow = true)
         handler.postDelayed(frame, FRAME_MS)
     }
@@ -162,6 +165,7 @@ class TrackViewActivity : AppCompatActivity() {
     private fun stopPlaying() {
         playing = false
         handler.removeCallbacks(frame)
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         if (::playButton.isInitialized) playButton.setText(R.string.play)
     }
 
@@ -171,7 +175,13 @@ class TrackViewActivity : AppCompatActivity() {
 
     private fun showPlayInfo() {
         val pos = playback.positionAt(playMs) ?: return
-        playInfo.text = "${Format.clock(pos.clock)} · ${Format.distance(pos.distanceM)}"
+        playInfo.text = playText(pos)
+    }
+
+    private fun playText(pos: PlayPosition): String {
+        val base = "${Format.clock(pos.clock)} · ${Format.distance(pos.distanceM)}"
+        val motion = Format.motion(pos.speedMps, pos.bearing) ?: return base
+        return "$base · $motion"
     }
 
     private fun showPlayhead(follow: Boolean) {
@@ -183,7 +193,7 @@ class TrackViewActivity : AppCompatActivity() {
         if (!dragging && playback.durationMs > 0) {
             seek.progress = (playMs * seek.max / playback.durationMs).toInt()
         }
-        playInfo.text = "${Format.clock(pos.clock)} · ${Format.distance(pos.distanceM)}"
+        playInfo.text = playText(pos)
         // Keep the marker on screen without chasing it every frame.
         if (follow && !map.boundingBox.contains(pos.lat, pos.lon)) map.controller.animateTo(here)
         map.invalidate()
@@ -287,7 +297,8 @@ class TrackViewActivity : AppCompatActivity() {
 
     private fun addJourneyRow(j: Segment.Journey) {
         val row = layoutInflater.inflate(R.layout.row_journey, timeline, false) as TextView
-        row.text = "${j.mode.label} · ${Format.minutes(j.durationMs)} · ${Format.distance(j.distanceM)}"
+        val avg = if (j.durationMs > 0) " · " + Format.speed(j.distanceM / (j.durationMs / 1000.0)) else ""
+        row.text = "${j.mode.label} · ${Format.minutes(j.durationMs)} · ${Format.distance(j.distanceM)}$avg"
         row.setOnClickListener { focus(j) }
         timeline.addView(row)
     }

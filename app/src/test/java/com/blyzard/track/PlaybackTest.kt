@@ -61,4 +61,38 @@ class PlaybackTest {
         assertEquals(60, Playback.defaultSpeed(60 * 60_000))    // an hour → 1 min
         assertEquals(600, Playback.defaultSpeed(20 * 3600_000)) // longer than the fastest allows
     }
+
+    @Test
+    fun speedAndDirectionComeFromTheLegWhenTheGpsGaveNone() {
+        // 0.001 degrees of latitude (111 m) in a minute, heading north.
+        val pos = Playback(track).positionAt(30_000)!!
+        assertEquals(111.195 / 60, pos.speedMps!!, 0.01)
+        assertEquals(0.0, pos.bearing!!, 0.01)
+    }
+
+    @Test
+    fun recordedSpeedIsUsedAndBlendedAlongTheLeg() {
+        val pts = listOf(
+            TrackPoint(52.000, -2.0, null, null, 2f, 0, bearing = 10f),
+            TrackPoint(52.001, -2.0, null, null, 4f, 60_000, bearing = 20f),
+        )
+        val pos = Playback(pts).positionAt(30_000)!!
+        assertEquals(3.0, pos.speedMps!!, 1e-6)
+        // The marker goes north along the line, whatever the GPS said at each end.
+        assertEquals(0.0, pos.bearing!!, 0.01)
+        val end = Playback(pts).positionAt(60_000)!!
+        assertEquals(4.0, end.speedMps!!, 1e-6)
+        assertEquals(20.0, end.bearing!!, 1e-6)
+    }
+
+    @Test
+    fun noDirectionWhileStandingStill() {
+        val pts = listOf(
+            TrackPoint(52.0, -2.0, null, null, 0.1f, 0, bearing = 123f),
+            TrackPoint(52.0, -2.0, null, null, 0.1f, 60_000, bearing = 200f),
+        )
+        val pos = Playback(pts).positionAt(30_000)!!
+        assertEquals(0.1, pos.speedMps!!, 1e-6)
+        assertNull(pos.bearing)
+    }
 }

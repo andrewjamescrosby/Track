@@ -25,6 +25,13 @@ object GpxWriter {
                 sb.append("<ele>").append(String.format(Locale.ROOT, "%.1f", p.altitude)).append("</ele>")
             }
             sb.append("<time>").append(Instant.ofEpochMilli(p.time).toString()).append("</time>")
+            // GPX 1.1 has no place for these, so they go in <extensions>, as OsmAnd and others write them.
+            if (p.speed != null || p.bearing != null) {
+                sb.append("<extensions>")
+                if (p.speed != null) sb.append("<speed>").append(String.format(Locale.ROOT, "%.2f", p.speed)).append("</speed>")
+                if (p.bearing != null) sb.append("<course>").append(String.format(Locale.ROOT, "%.1f", p.bearing)).append("</course>")
+                sb.append("</extensions>")
+            }
             sb.append("</trkpt>\n")
         }
         if (segment != null) sb.append("    </trkseg>\n")

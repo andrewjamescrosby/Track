@@ -51,4 +51,17 @@ class GpxWriterTest {
         assertEquals(name, root.getElementsByTagName("name").item(0).textContent)
         assertTrue(GpxWriter.write(name, points).contains("&amp;"))
     }
+
+    @Test
+    fun speedAndDirectionGoInExtensions() {
+        val pts = listOf(
+            TrackPoint(52.0, -2.0, null, null, 11.11f, 1_796_000_000_000, bearing = 87.5f),
+            TrackPoint(52.1, -2.0, null, null, null, 1_796_000_001_000),
+        )
+        val trkpts = parse(GpxWriter.write("Drive", pts)).getElementsByTagName("trkpt")
+        val first = trkpts.item(0) as Element
+        assertEquals("11.11", first.getElementsByTagName("speed").item(0).textContent)
+        assertEquals("87.5", first.getElementsByTagName("course").item(0).textContent)
+        assertEquals(0, (trkpts.item(1) as Element).getElementsByTagName("extensions").length)
+    }
 }

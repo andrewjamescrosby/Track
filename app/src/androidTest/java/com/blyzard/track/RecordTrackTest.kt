@@ -82,6 +82,9 @@ class RecordTrackTest {
             longitude = lon
             altitude = 80.0
             accuracy = 3f
+            // Heading north at 40 km/h.
+            speed = 11.11f
+            bearing = 0f
             time = System.currentTimeMillis()
             elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
         }
@@ -147,6 +150,7 @@ class RecordTrackTest {
                 Thread.sleep(1100)
             }
             onView(withId(R.id.stats)).check(matches(withText(containsString("5 points"))))
+            onView(withId(R.id.stats)).check(matches(withText(containsString("40 km/h · N 0°"))))
             shell("screencap -p $SCREENS/1-recording.png")
 
             // Paused: GPS is off and nothing is recorded.
@@ -197,6 +201,8 @@ class RecordTrackTest {
         assertEquals(52.8760, points.first().lat, 1e-6)
         assertEquals(52.8900, points.last().lat, 1e-6)
         assertTrue(points.zipWithNext().all { (a, b) -> b.time > a.time })
+        assertTrue("speed not kept", points.all { it.speed == 11.11f })
+        assertTrue("direction not kept", points.all { it.bearing == 0f })
 
         ActivityScenario.launch(TracksActivity::class.java).use {
             onView(withText("Test walk")).check(matches(withText("Test walk")))

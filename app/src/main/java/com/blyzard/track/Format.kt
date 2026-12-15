@@ -24,6 +24,30 @@ object Format {
         else String.format(Locale.ROOT, "%.2f km", metres / 1000)
     }
 
+    /** km/h or mph, following the same setting as distances. One decimal place below 10. */
+    fun speed(metresPerSecond: Double): String {
+        val v = if (miles) metresPerSecond * 3600 / 1609.344 else metresPerSecond * 3.6
+        val unit = if (miles) "mph" else "km/h"
+        return if (v < 9.95) String.format(Locale.ROOT, "%.1f %s", v, unit)
+        else String.format(Locale.ROOT, "%.0f %s", v, unit)
+    }
+
+    private val COMPASS = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
+
+    /** "NE 45°": the nearest of eight compass points, then the bearing in degrees. */
+    fun direction(degrees: Double): String {
+        val d = ((Math.round(degrees) % 360 + 360) % 360).toInt()
+        return "${COMPASS[((d + 22) / 45) % 8]} $d°"
+    }
+
+    /** "24 km/h · NE 45°", leaving out what isn't known, and the direction when standing still. Null if neither. */
+    fun motion(metresPerSecond: Double?, degrees: Double?): String? {
+        val parts = ArrayList<String>()
+        if (metresPerSecond != null) parts.add(speed(metresPerSecond))
+        if (degrees != null && (metresPerSecond == null || metresPerSecond >= 0.5)) parts.add(direction(degrees))
+        return if (parts.isEmpty()) null else parts.joinToString(" · ")
+    }
+
     fun points(n: Int): String = if (n == 1) "1 point" else "$n points"
 
     fun interval(seconds: Int): String = when {

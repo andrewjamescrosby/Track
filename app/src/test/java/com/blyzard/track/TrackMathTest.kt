@@ -44,4 +44,12 @@ class TrackMathTest {
         assertEquals(0.0, TrackMath.distance(emptyList()), 0.0)
         assertEquals(0.0, TrackMath.distance(listOf(pt(52.0, -2.0))), 0.0)
     }
+
+    @Test
+    fun bearingsPointTheRightWay() {
+        assertEquals(0.0, TrackMath.bearing(52.0, -2.0, 52.1, -2.0), 0.01)
+        assertEquals(180.0, TrackMath.bearing(52.1, -2.0, 52.0, -2.0), 0.01)
+        assertEquals(90.0, TrackMath.bearing(0.0, 0.0, 0.0, 1.0), 0.01)
+        assertEquals(270.0, TrackMath.bearing(0.0, 1.0, 0.0, 0.0), 0.01)
+    }
 }
